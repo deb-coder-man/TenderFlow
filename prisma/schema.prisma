@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  name             String
+  organizationName String
+  role             Role      @default(USER)
+  createdAt        DateTime  @default(now())
+  tosAcceptedAt    DateTime?
+  tosVersion       String?
+  tenders          Tender[]
+  vendors          Vendor[]
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+model Tender {
+  id            String         @id @default(cuid())
+  title         String
+  description   String
+  category      String
+  requirements  String
+  userId        String
+  user          User           @relation(fields: [userId], references: [id])
+  status        TenderStatus   @default(DRAFT)
+  budget        Decimal?
+  deadline      DateTime?
+  createdAt     DateTime       @default(now())
+  tenderVendors TenderVendor[]
+  bids          Bid[]
+}
+
+enum TenderStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+  AWARDED
+}
+
+model Vendor {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id])
+  name            String
+  email           String
+  phone           String?
+  address         String?
+  country         String?
+  website         String?
+  categoryTags    String[]
+  certifications  String[]
+  yearsInBusiness Int?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  tenderVendors   TenderVendor[]
+  bids            Bid[]
+
+  @@unique([userId, email])
+}
+
+model TenderVendor {
+  tenderId       String
+  vendorId       String
+  tender         Tender    @relation(fields: [tenderId], references: [id])
+  vendor         Vendor    @relation(fields: [vendorId], references: [id])
+  responseToken  String    @unique @default(cuid())
+  invitedAt      DateTime?
+  reminderSentAt DateTime?
+
+  @@id([tenderId, vendorId])
+}
+
+model Bid {
+  tenderId    String
+  vendorId    String
+  tender      Tender   @relation(fields: [tenderId], references: [id])
+  vendor      Vendor   @relation(fields: [vendorId], references: [id])
+  quotedPrice Decimal
+  notes       String?
+  pdfUrl      String?
+  submittedAt DateTime @default(now())
+
+  @@unique([tenderId, vendorId])
+}
